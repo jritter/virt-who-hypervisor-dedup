@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Secrets and local config
+.env
+config.yaml
+
+# Cursor — local agent/session state; keep intentional rules
+.cursor/*
+!.cursor/rules/
+
+# Tool output / local artifacts
+*.out
+report.json
+
+# Documentation
+docs/red-hat-lightspeed-api-cheatsheet.pdf

@@ -1,0 +1,6 @@
+# Copy to config.yaml and adjust as needed.
+
+api_base: https://console.redhat.com/api
+hypervisor_prefix: "virt-who-"
+sso_url: https://sso.redhat.com/auth/realms/redhat-external/protocol/openid-connect/token
+sso_scope: api.console
