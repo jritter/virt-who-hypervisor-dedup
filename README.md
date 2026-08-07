@@ -130,9 +130,10 @@ python dedup_hypervisors.py dedup --execute --yes
 
 ## Scheduled runs (systemd)
 
-Unit files under `systemd/` run `dedup --execute --yes` on a daily timer. They
-assume an install at `/opt/virt-who-hypervisor-dedup` and system Python
-(`/usr/bin/python3`); edit the paths in the service file if yours differ.
+Unit files under `systemd/` run `dedup --execute --yes` daily at 00:30
+(local time). They assume an install at `/opt/virt-who-hypervisor-dedup` and
+system Python (`/usr/bin/python3`); edit the paths in the service file if yours
+differ.
 
 1. Install the project and dependencies (no virtualenv):
 
@@ -205,7 +206,7 @@ docs/
   service-account-permissions.md   RBAC setup guide
 systemd/
   virt-who-hypervisor-dedup.service   oneshot service (dedup --execute --yes)
-  virt-who-hypervisor-dedup.timer     daily timer
+  virt-who-hypervisor-dedup.timer     daily timer (00:30)
 config.example.yaml           Optional configuration template
 .env.example                  Service account credential template
 ```

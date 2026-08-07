@@ -4,10 +4,9 @@ Documentation=file:///opt/virt-who-hypervisor-dedup/README.md
 Requires=virt-who-hypervisor-dedup.service
 
 [Timer]
-# Run once a day; RandomizedDelaySec spreads load if many hosts use the same time.
-OnCalendar=daily
+# Run daily at 00:30 (after Satellite's default midnight inventory upload).
+OnCalendar=*-*-* 00:30:00
 Persistent=true
-RandomizedDelaySec=1h
 
 [Install]
 WantedBy=timers.target
