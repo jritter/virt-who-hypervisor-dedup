@@ -1,0 +1,13 @@
+[Unit]
+Description=Run virt-who hypervisor deduplication daily
+Documentation=file:///opt/virt-who-hypervisor-dedup/README.md
+Requires=virt-who-hypervisor-dedup.service
+
+[Timer]
+# Run once a day; RandomizedDelaySec spreads load if many hosts use the same time.
+OnCalendar=daily
+Persistent=true
+RandomizedDelaySec=1h
+
+[Install]
+WantedBy=timers.target

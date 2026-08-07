@@ -1,0 +1,35 @@
+[Unit]
+Description=Deduplicate virt-who hypervisor records in Hybrid Cloud Console
+Documentation=file:///opt/virt-who-hypervisor-dedup/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+
+# Adjust these paths to match the install location.
+WorkingDirectory=/opt/virt-who-hypervisor-dedup
+EnvironmentFile=/opt/virt-who-hypervisor-dedup/.env
+
+# Add --config /opt/virt-who-hypervisor-dedup/config.yaml if you use one.
+# Install dependencies system-wide (or for the service user): pip install -r requirements.txt
+ExecStart=/usr/bin/python3 \
+    /opt/virt-who-hypervisor-dedup/dedup_hypervisors.py \
+    dedup \
+    --output /var/log/virt-who-hypervisor-dedup/report.json \
+    --execute \
+    --yes
+
+# Harden the unit a bit; the process only needs outbound HTTPS and its own files.
+User=root
+Group=root
+Nice=10
+TimeoutStartSec=30min
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/log/virt-who-hypervisor-dedup
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

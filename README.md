@@ -31,6 +31,18 @@ virt-who-esxi.example.com-3  ──► guests moved, then deleted
 All API interaction goes through the HCC **Inventory** API. Dry-run is the
 default; destructive changes require an explicit `--execute` flag.
 
+## Satellite behavior
+
+By default, Satellite uploads inventories for all organizations at midnight when the automatic inventory upload is enabled. Between the upload and the execution of the deduplication, the duplicate virt-who instances are recreated, and the deduplication job has to run again. Therefore, the virt-who-hypervisor-dedup script should be run daily after the upload of the inventories.
+
+### Running the upload manually
+
+It is possible to trigger the upload of the inventory on-demand:
+
+```
+foreman-rake rh_cloud_inventory:report:generate_upload
+```
+
 ## Requirements
 
 - Python 3.10+
@@ -47,11 +59,8 @@ default; destructive changes require an explicit `--execute` flag.
 ## Installation
 
 ```bash
-git clone <repo-url>
-cd vdc-subscription-tracker
-python -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
+git clone https://github.com/jritter/virt-who-hypervisor-dedup.git
+cd virt-who-hypervisor-dedup
 ```
 
 ## Configuration
@@ -119,6 +128,45 @@ python dedup_hypervisors.py dedup --execute --yes
 | `--output report.json` | Write a JSON audit report of all API calls and results |
 | `--force` | Delete duplicates even if guest consolidation failed |
 
+## Scheduled runs (systemd)
+
+Unit files under `systemd/` run `dedup --execute --yes` on a daily timer. They
+assume an install at `/opt/virt-who-hypervisor-dedup` and system Python
+(`/usr/bin/python3`); edit the paths in the service file if yours differ.
+
+1. Install the project and dependencies (no virtualenv):
+
+```bash
+cd /opt
+sudo git clone https://github.com/jritter/virt-who-hypervisor-dedup.git
+cd /opt/virt-who-hypervisor-dedup
+sudo cp .env.example .env
+# Edit .env and set RH_CLIENT_ID / RH_CLIENT_SECRET
+```
+
+2. Install and enable the units:
+
+```bash
+sudo cp systemd/virt-who-hypervisor-dedup.service \
+       systemd/virt-who-hypervisor-dedup.timer \
+       /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now virt-who-hypervisor-dedup.timer
+```
+
+3. Verify and operate:
+
+```bash
+systemctl list-timers virt-who-hypervisor-dedup.timer
+sudo systemctl start virt-who-hypervisor-dedup.service   # run once now
+sudo journalctl -u virt-who-hypervisor-dedup.service -e
+```
+
+Each run writes a JSON audit report to
+`/var/log/virt-who-hypervisor-dedup/report.json`. To use an optional
+`config.yaml`, add `--config /opt/virt-who-hypervisor-dedup/config.yaml` to
+`ExecStart` in the service file (or a drop-in override).
+
 ## Example output
 
 ```
@@ -155,6 +203,9 @@ vdc_dedup/
   cli.py                      Argument parsing and command handlers
 docs/
   service-account-permissions.md   RBAC setup guide
+systemd/
+  virt-who-hypervisor-dedup.service   oneshot service (dedup --execute --yes)
+  virt-who-hypervisor-dedup.timer     daily timer
 config.example.yaml           Optional configuration template
 .env.example                  Service account credential template
 ```
