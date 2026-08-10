@@ -81,6 +81,7 @@ def group_to_dict(group) -> dict[str, Any]:
         "delete_results": [
             {
                 "hypervisor": r.hypervisor.display_name,
+                "number_of_guests": r.hypervisor.number_of_guests,
                 "status": r.status,
                 "detail": r.detail,
             }
@@ -98,9 +99,15 @@ def print_detect_summary(groups) -> None:
     for group in groups:
         primary = group.primary
         print(f"  Base: {group.base_name}")
-        print(f"    Primary (suffix {primary.suffix}): {primary.display_name}")
+        print(
+            f"    Primary (suffix {primary.suffix}, "
+            f"guests {primary.number_of_guests}): {primary.display_name}"
+        )
         for dup in group.duplicates:
-            print(f"    Duplicate (suffix {dup.suffix}): {dup.display_name}")
+            print(
+                f"    Duplicate (suffix {dup.suffix}, "
+                f"guests {dup.number_of_guests}): {dup.display_name}"
+            )
         print()
 
 
@@ -108,8 +115,15 @@ def print_dedup_summary(groups, *, dry_run: bool) -> None:
     mode = "DRY-RUN" if dry_run else "EXECUTED"
     print(f"\n=== Dedup plan ({mode}) ===\n")
     for group in groups:
+        primary = group.primary
         print(f"Group: {group.base_name}")
-        print(f"  Primary: {group.primary.display_name}")
+        print(
+            f"  Primary (guests {primary.number_of_guests}): {primary.display_name}"
+        )
+        for dup in group.duplicates:
+            print(
+                f"  Duplicate (guests {dup.number_of_guests}): {dup.display_name}"
+            )
         guest_actions = [r for r in group.guest_results if r.status != "skipped_already_on_primary"]
         if guest_actions:
             print(f"  Guest actions: {len(guest_actions)}")
@@ -119,7 +133,11 @@ def print_dedup_summary(groups, *, dry_run: bool) -> None:
             print("  Guest actions: none required")
 
         for r in group.delete_results:
-            print(f"  Delete {r.hypervisor.display_name}: {r.status} ({r.detail})")
+            print(
+                f"  Delete {r.hypervisor.display_name} "
+                f"(guests {r.hypervisor.number_of_guests}): "
+                f"{r.status} ({r.detail})"
+            )
         print()
 
     print(f"Note: {LIMITATION_NOTE}\n")

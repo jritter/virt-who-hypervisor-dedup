@@ -11,6 +11,15 @@ def host_display_name(host: dict) -> str:
     return host.get("display_name") or host.get("fqdn") or ""
 
 
+def host_subscription_manager_id(host: dict) -> str | None:
+    """Return subscription_manager_id from top-level or canonical_facts."""
+    smid = host.get("subscription_manager_id")
+    if smid:
+        return smid
+    canonical = host.get("canonical_facts") or {}
+    return canonical.get("subscription_manager_id") or None
+
+
 def satellite_facts(host: dict) -> dict:
     for fact_set in host.get("facts") or []:
         if fact_set.get("namespace") == "satellite":
@@ -26,15 +35,24 @@ def guest_mapped_to_hypervisor(
     host: dict,
     hypervisor: HypervisorInstance,
 ) -> bool:
+    """
+    Return whether a guest inventory host is mapped to the hypervisor.
+
+    Prefer ``virtual_host_uuid`` when the guest has one so same-named
+    hypervisors do not all claim each other's guests via display name.
+    Fall back to ``virtual_host_name`` only when the guest has no UUID.
+    """
     satellite = satellite_facts(host)
-    if (
-        hypervisor.subscription_manager_id
-        and satellite.get("virtual_host_uuid") == hypervisor.subscription_manager_id
-    ):
-        return True
-    if hypervisor.display_name and satellite.get("virtual_host_name") == hypervisor.display_name:
-        return True
-    return False
+    guest_uuid = satellite.get("virtual_host_uuid")
+    if guest_uuid:
+        return bool(
+            hypervisor.subscription_manager_id
+            and guest_uuid == hypervisor.subscription_manager_id
+        )
+    return bool(
+        hypervisor.display_name
+        and satellite.get("virtual_host_name") == hypervisor.display_name
+    )
 
 
 def inventory_guests_for_hypervisor(

@@ -25,15 +25,21 @@ class HypervisorInstance:
 
     @classmethod
     def from_inventory_host(cls, host: dict) -> HypervisorInstance:
+        # Import locally to avoid a circular import with inventory_util.
+        from vdc_dedup.inventory_util import (
+            host_display_name,
+            host_subscription_manager_id,
+        )
+
         host_id = host.get("id", "")
-        display_name = host.get("display_name") or host.get("fqdn") or ""
+        display_name = host_display_name(host)
         base_name, suffix = parse_display_name(display_name)
         return cls(
             id=host_id,
             instance_id=host_id,
             display_name=display_name,
             inventory_id=host_id,
-            subscription_manager_id=host.get("subscription_manager_id"),
+            subscription_manager_id=host_subscription_manager_id(host),
             number_of_guests=0,
             last_seen=host.get("last_check_in"),
             base_name=base_name,
