@@ -4,13 +4,15 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import Any
-from urllib.parse import urljoin, urlparse
+from urllib.parse import urljoin
 
 import requests
 
 from vdc_dedup.auth import TokenProvider
 
 ACCEPT_JSON = "application/json"
+# Inventory Hosts API max per_page (see insights-host-inventory swagger).
+INVENTORY_MAX_PER_PAGE = 100
 
 
 @dataclass
@@ -129,55 +131,50 @@ class HybridCloudClient:
         path: str,
         params: dict[str, Any] | None = None,
         *,
-        data_key: str = "data",
+        data_key: str = "results",
         accept: str = ACCEPT_JSON,
+        per_page: int = INVENTORY_MAX_PER_PAGE,
     ) -> list[dict[str, Any]]:
-        """Follow links.next until all pages are retrieved."""
+        """
+        Fetch all pages from an Inventory-style paginated endpoint.
+
+        Host Inventory uses ``page`` / ``per_page`` query params and returns
+        ``total``, ``count``, ``page``, ``per_page``, and ``results`` — not
+        ``limit`` / ``links.next``.
+        """
         params = dict(params or {})
-        if "limit" not in params:
-            params["limit"] = 100
+        requested = int(params.get("per_page", per_page))
+        params["per_page"] = max(1, min(requested, INVENTORY_MAX_PER_PAGE))
+        page = max(1, int(params.get("page", 1)))
 
         items: list[dict[str, Any]] = []
-        next_url: str | None = None
-
         while True:
-            if next_url:
-                resp = requests.get(
-                    next_url,
-                    headers=self._auth_headers(accept=accept),
-                    timeout=60,
-                )
-                self._record("GET", next_url, resp.status_code)
-                self._handle_auth_errors(resp)
-                resp.raise_for_status()
-                payload = resp.json()
-            else:
-                payload = self.get_json(path, params, accept=accept)
+            params["page"] = page
+            payload = self.get_json(path, params, accept=accept)
 
-            page_items = payload.get(data_key, payload.get("results", []))
-            if isinstance(page_items, list):
-                items.extend(page_items)
+            page_items = payload.get(data_key)
+            if page_items is None:
+                page_items = payload.get("results", [])
+            if not isinstance(page_items, list):
+                page_items = []
+            items.extend(page_items)
 
-            links = payload.get("links") or {}
-            next_link = links.get("next")
-            if not next_link:
+            total = payload.get("total")
+            count = payload.get("count", len(page_items))
+            page_size = payload.get("per_page", params["per_page"])
+
+            if not page_items:
                 break
-            if next_link.startswith("http"):
-                next_url = next_link
-            elif next_link.startswith("/api/"):
-                parsed = urlparse(self.api_base)
-                next_url = f"{parsed.scheme}://{parsed.netloc}{next_link}"
-            else:
-                next_url = self._url(next_link.lstrip("/"))
+            if total is not None and len(items) >= int(total):
+                break
+            if int(count) < int(page_size):
+                break
+            page += 1
 
         return items
 
     def list_inventory_hosts(self) -> list[dict[str, Any]]:
-        return self.paginate(
-            "inventory/v1/hosts",
-            data_key="results",
-            accept=ACCEPT_JSON,
-        )
+        return self.paginate("inventory/v1/hosts")
 
     def get_inventory_host(self, inventory_id: str) -> dict[str, Any]:
         return self.get_json(f"inventory/v1/hosts/{inventory_id}")
