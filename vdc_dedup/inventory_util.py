@@ -31,6 +31,17 @@ def is_hypervisor_inventory_host(host: dict, name_prefix: str) -> bool:
     return host_display_name(host).startswith(name_prefix)
 
 
+def is_guest_inventory_host(
+    host: dict,
+    name_prefix: str = DEFAULT_HYPERVISOR_PREFIX,
+) -> bool:
+    """True if host looks like a VM guest (satellite virtual_host facts)."""
+    if is_hypervisor_inventory_host(host, name_prefix):
+        return False
+    satellite = satellite_facts(host)
+    return bool(satellite.get("virtual_host_uuid") or satellite.get("virtual_host_name"))
+
+
 def guest_mapped_to_hypervisor(
     host: dict,
     hypervisor: HypervisorInstance,

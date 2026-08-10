@@ -55,7 +55,7 @@ foreman-rake rh_cloud_inventory:report:generate_upload
 
 | Command | Minimum role |
 | --- | --- |
-| `detect` | Inventory Hosts viewer |
+| `status` / `detect` | Inventory Hosts viewer |
 | `dedup --execute` | Inventory Hosts administrator |
 
 ## Installation
@@ -91,6 +91,16 @@ Optional settings in `config.yaml`:
 | `sso_scope` | `api.console` | OAuth2 scope |
 
 ## Usage
+
+### Check connectivity and inventory counts
+
+```bash
+python dedup_hypervisors.py status
+```
+
+Verifies SSO and Inventory API access, then reports total hosts, virt-who
+instances (by display-name prefix), and VM guests (hosts with satellite
+`virtual_host_*` facts).
 
 ### Detect duplicates (read-only)
 

@@ -18,7 +18,12 @@ from vdc_dedup.detect import find_duplicate_groups
 from vdc_dedup.guests import consolidate_group_guests, consolidation_has_failures
 
 
-from vdc_dedup.inventory_util import DEFAULT_HYPERVISOR_PREFIX
+from vdc_dedup.inventory_util import (
+    DEFAULT_HYPERVISOR_PREFIX,
+    is_guest_inventory_host,
+    is_hypervisor_inventory_host,
+)
+
 LIMITATION_NOTE = (
     "Subscription Watch may take up to one conduit sync cycle to reflect changes. "
     "Disable duplicate virt-who reporting on non-primary Satellites/orgs to prevent "
@@ -148,6 +153,68 @@ def confirm_execute() -> bool:
     return answer == "yes"
 
 
+def cmd_status(args: argparse.Namespace) -> int:
+    """Check API connectivity and summarize inventory host counts."""
+    config = load_config(args.config)
+    name_prefix = args.hypervisor_prefix or config.get(
+        "hypervisor_prefix", DEFAULT_HYPERVISOR_PREFIX
+    )
+    api_base = config.get("api_base", "https://console.redhat.com/api")
+
+    try:
+        client = build_client(config)
+    except SystemExit as exc:
+        print(f"SSO: FAILED — {exc}")
+        return 1
+
+    try:
+        client.token_provider.get_token()
+        print("SSO: OK")
+    except SystemExit as exc:
+        print(f"SSO: FAILED — {exc}")
+        return 1
+    except Exception as exc:  # noqa: BLE001
+        print(f"SSO: FAILED — {exc}")
+        return 1
+
+    try:
+        hosts = client.list_inventory_hosts()
+        print(f"Inventory API: OK ({api_base})")
+    except SystemExit as exc:
+        print(f"Inventory API: FAILED — {exc}")
+        return 1
+    except Exception as exc:  # noqa: BLE001
+        print(f"Inventory API: FAILED — {exc}")
+        return 1
+
+    virt_who = sum(1 for h in hosts if is_hypervisor_inventory_host(h, name_prefix))
+    guests = sum(1 for h in hosts if is_guest_inventory_host(h, name_prefix))
+    total = len(hosts)
+    other = total - virt_who - guests
+
+    print()
+    print("Inventory summary:")
+    print(f"  Total hosts:          {total}")
+    print(f"  virt-who instances:   {virt_who}  (prefix {name_prefix!r})")
+    print(f"  VM guests:            {guests}")
+    print(f"  Other hosts:          {other}")
+
+    report = {
+        "command": "status",
+        "sso": "ok",
+        "inventory_api": "ok",
+        "api_base": api_base,
+        "hypervisor_prefix": name_prefix,
+        "total_hosts": total,
+        "virt_who_instances": virt_who,
+        "vm_guests": guests,
+        "other_hosts": other,
+        "audit_log": [asdict(e) for e in client.audit_log],
+    }
+    _write_report(args.output, report)
+    return 0
+
+
 def cmd_detect(args: argparse.Namespace) -> int:
     config = load_config(args.config)
     client = build_client(config)
@@ -265,6 +332,12 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", required=True)
 
     sub.add_parser(
+        "status",
+        parents=[common],
+        help="Check API connectivity and summarize inventory counts",
+    )
+
+    sub.add_parser(
         "detect",
         parents=[common],
         help="List duplicate hypervisor groups (read-only)",
@@ -298,6 +371,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
 
+    if args.command == "status":
+        return cmd_status(args)
     if args.command == "detect":
         return cmd_detect(args)
     if args.command == "dedup":

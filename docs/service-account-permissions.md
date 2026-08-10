@@ -44,7 +44,7 @@ roles instead of picking individual permissions:
 
 | Command | Role | Notes |
 | --- | --- | --- |
-| `detect` (read-only) | **Inventory Hosts viewer** | Sufficient to list hypervisors and guest mappings |
+| `status` / `detect` (read-only) | **Inventory Hosts viewer** | Sufficient to list hypervisors and guest mappings |
 | `dedup --execute` | **Inventory Hosts administrator** | Includes read and write on inventory hosts |
 
 Using **Inventory administrator** also works but grants broader inventory access
@@ -60,6 +60,12 @@ than this tool needs.
 | Remove duplicate hypervisor record | `DELETE` | `/inventory/v1/hosts/{id}` | `inventory:hosts:write` |
 
 ### What each command does
+
+**`status`** — connectivity check and inventory counts:
+
+1. Obtain an SSO token (client credentials).
+2. Paginate all inventory hosts.
+3. Report totals for virt-who instances, VM guests, and other hosts.
 
 **`detect`** — read-only duplicate discovery:
 
