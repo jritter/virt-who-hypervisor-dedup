@@ -149,5 +149,23 @@ def parse_display_name(display_name: str) -> tuple[str, int]:
 
 
 def elect_primary(members: list[HypervisorInstance]) -> HypervisorInstance:
-    """Pick the hypervisor with the lowest suffix number."""
-    return min(members, key=lambda h: (h.suffix, h.display_name))
+    """
+    Elect the primary hypervisor for a duplicate group.
+
+    Preference order:
+    1. Lowest numeric suffix (``-1`` beats ``-2``; no suffix is ``0``)
+    2. Most mapped guests (useful when several hosts share the exact same name)
+    3. Newest ``last_seen`` / last check-in
+    4. Stable inventory id (deterministic tie-break)
+    """
+    if not members:
+        raise ValueError("elect_primary requires at least one hypervisor")
+    return max(
+        members,
+        key=lambda h: (
+            -h.suffix,
+            h.number_of_guests,
+            h.last_seen or "",
+            h.host_inventory_id or h.id or h.display_name,
+        ),
+    )

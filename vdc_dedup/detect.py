@@ -41,9 +41,18 @@ def group_duplicates(hypervisors: list[HypervisorInstance]) -> list[DuplicateGro
 
     groups: list[DuplicateGroup] = []
     for base_name, members in sorted(by_base.items()):
-        members_sorted = sorted(members, key=lambda h: (h.suffix, h.display_name))
-        primary = elect_primary(members_sorted)
-        duplicates = [m for m in members_sorted if m is not primary]
+        primary = elect_primary(members)
+        # Primary first, then remaining members in election preference order.
+        duplicates = [m for m in members if m is not primary]
+        duplicates.sort(
+            key=lambda h: (
+                h.suffix,
+                -h.number_of_guests,
+                h.last_seen or "",
+                h.host_inventory_id or h.id or h.display_name,
+            )
+        )
+        members_sorted = [primary, *duplicates]
         groups.append(
             DuplicateGroup(
                 base_name=base_name,

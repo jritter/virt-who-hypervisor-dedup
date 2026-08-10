@@ -16,7 +16,9 @@ hypervisor, and deletes the extras.
    configurable prefix (default: `virt-who-`). Group hosts that share the same
    base name (the part before a trailing `-<number>` suffix).
 2. **Elect primary** — Within each group, keep the host with the lowest suffix
-   (`-1` beats `-2`; no suffix is treated as `0`).
+   (`-1` beats `-2`; no suffix is treated as `0`). Ties (including exact same
+   names) break by most mapped guests, then newest last check-in, then inventory
+   id.
 3. **Consolidate guests** — For guests mapped to duplicate hypervisors via
    satellite facts, patch `virtual_host_name` and `virtual_host_uuid` to point
    at the primary.
